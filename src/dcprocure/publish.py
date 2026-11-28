@@ -25,6 +25,7 @@ from typing import Any
 
 from .classify import _load_dotenv
 from .config import HF_ARCHIVE_REPO
+from .hf_retry import hf_retry
 from .pull import RAW_DIR
 
 log = logging.getLogger(__name__)
@@ -189,7 +190,8 @@ def publish(raw_dir: Path = RAW_DIR, repo_id: str = REPO_ID) -> str:
     operations.append(
         CommitOperationAdd(path_in_repo="README.md", path_or_fileobj=_card(current).encode("utf-8"))
     )
-    commit = api.create_commit(
+    commit = hf_retry(
+        api.create_commit,
         repo_id=repo_id,
         repo_type="dataset",
         operations=operations,
@@ -233,7 +235,8 @@ def hydrate(raw_dir: Path = RAW_DIR, repo_id: str = REPO_ID) -> list[str]:
         for name in FILES:
             if (raw_dir / name).exists():
                 continue
-            path = hf_hub_download(
+            path = hf_retry(
+                hf_hub_download,
                 repo_id,
                 f"archive/{name}",
                 repo_type="dataset",

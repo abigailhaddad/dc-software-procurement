@@ -26,6 +26,7 @@ import duckdb
 
 from .classify import _load_dotenv
 from .config import GITHUB_REPO, HF_ARCHIVE_REPO, HF_DATASET_REPO, PORTAL, SITE_URL
+from .hf_retry import hf_retry
 
 # table -> (columns that identify a row, the summary.json entry and field that
 # should equal its row count).
@@ -364,7 +365,10 @@ def upload(out_dir: Path, repo_id: str = HF_DATASET_REPO) -> str:
         for f in sorted(existing)
         if f.startswith("data/") and f not in wanted
     ]
-    commit = api.create_commit(
+    # A retry after a 5xx whose commit did land fails on parent_commit (412, not
+    # retried), so the run still goes red rather than committing twice.
+    commit = hf_retry(
+        api.create_commit,
         repo_id=repo_id,
         repo_type="dataset",
         operations=operations,

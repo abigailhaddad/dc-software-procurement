@@ -23,6 +23,7 @@ concurrency:
 
 permissions:
   contents: read
+  issues: write   # open/comment an issue when a run fails
 
 jobs:
   refresh:
@@ -61,3 +62,13 @@ jobs:
           path: data/logs/
           retention-days: 14
           if-no-files-found: warn
+
+      - name: Open or comment on issue on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          title="Weekly refresh failed"
+          body="Run failed: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID. The run log is attached to the run as weekly-refresh-log-$GITHUB_RUN_ID. A failed restore, pull or check publishes nothing; the Hugging Face datasets keep last week's commit."
+          num=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "in:title \"$title\"" --json number -q '.[0].number')
+          if [ -n "$num" ]; then gh issue comment "$num" -R "$GITHUB_REPOSITORY" --body "$body"; else gh issue create -R "$GITHUB_REPOSITORY" --title "$title" --body "$body"; fi
